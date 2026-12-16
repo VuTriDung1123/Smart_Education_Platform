@@ -1,86 +1,43 @@
 import axiosClient from '../api/axiosClient';
 
 const studentService = {
-    // --- CÁC HÀM CŨ CỦA BẠN ---
-    getAllClassrooms: async () => {
-        const response = await axiosClient.get('/classrooms');
-        return response.data;
+    getMyClasses: async () => (await axiosClient.get('/students/my-classes')).data,
+    getMyGrades: async (classId) => (await axiosClient.get(`/students/classes/${classId}/grades`)).data,
+    getAnnouncements: async (classId) => (await axiosClient.get(`/students/classes/${classId}/announcements`)).data,
+    getDashboard: async () => (await axiosClient.get('/students/dashboard')).data,
+
+    getClassAssignments: async (classId) => (await axiosClient.get(`/students/actions/classes/${classId}/assignments`)).data,
+    submitAssignment: async (assignmentId, fileUrl) => (await axiosClient.post(`/students/actions/assignments/${assignmentId}/submit`, { fileUrl })).data,
+    submitAssignmentFile: async (assignmentId, file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return (await axiosClient.post(`/students/actions/assignments/${assignmentId}/submit-file`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        })).data;
     },
-    enrollClass: async (classId, studentId) => {
-        const response = await axiosClient.post(`/classrooms/${classId}/students/${studentId}`);
-        return response.data;
-    },
-    dropClass: async (classId, studentId) => {
-        const response = await axiosClient.delete(`/classrooms/${classId}/students/${studentId}`);
-        return response.data;
-    },
-    getMyPortalData: async (userId) => {
-        const response = await axiosClient.get(`/student-portal/me/${userId}`);
-        return response.data;
-    },
-    updateProfile: async (userId, profileData) => {
-        const response = await axiosClient.put(`/student-portal/profile/${userId}`, profileData);
-        return response.data;
+    submitAttendanceQR: async (qrData) => (await axiosClient.post('/students/actions/attendance/scan', { qrData })).data,
+    getAttendanceHistory: async (classId) => (await axiosClient.get(`/students/actions/classes/${classId}/attendance-history`)).data,
+
+    getAvailableClasses: async () => (await axiosClient.get('/students/registration/available-classes')).data,
+    getAiRecommendations: async () => (await axiosClient.get('/students/registration/ai-recommendations')).data,
+    enrollNewClass: async (classId) => (await axiosClient.post(`/students/registration/enroll/${classId}`)).data,
+    dropClass: async (classId) => (await axiosClient.delete(`/students/registration/drop/${classId}`)).data,
+
+    getTimetable: async () => (await axiosClient.get('/students/info/timetable')).data,
+    getCurriculum: async () => (await axiosClient.get('/students/info/curriculum')).data,
+    getProfile: async () => (await axiosClient.get('/students/info/profile')).data,
+    updateProfile: async (profileData) => (await axiosClient.put('/students/info/profile', profileData)).data,
+    uploadAvatar: async (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return (await axiosClient.post('/students/info/avatar', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        })).data;
     },
 
-    // --- CÁC HÀM MỚI CHO DASHBOARD & LỚP HỌC ---
-    getMyClasses: async () => {
-        const response = await axiosClient.get(`/students/my-classes`);
-        return response.data;
-    },
-    getMyGrades: async (classId) => {
-        const response = await axiosClient.get(`/students/classes/${classId}/grades`);
-        return response.data;
-    },
-    getAnnouncements: async (classId) => {
-        const response = await axiosClient.get(`/students/classes/${classId}/announcements`);
-        return response.data;
-    },
-    getDashboard: async () => {
-        const response = await axiosClient.get(`/students/dashboard`);
-        return response.data;
-    },
-
-    // 🔥 CÁC HÀM COMBO SINH VIÊN 2 (QR & NỘP BÀI)
-    getClassAssignments: async (classId) => {
-        const response = await axiosClient.get(`/students/actions/classes/${classId}/assignments`);
-        return response.data;
-    },
-    submitAssignment: async (assignmentId, fileUrl) => {
-        const response = await axiosClient.post(`/students/actions/assignments/${assignmentId}/submit`, { fileUrl });
-        return response.data;
-    },
-    submitAttendanceQR: async (qrData) => {
-        const response = await axiosClient.post(`/students/actions/attendance/scan`, { qrData });
-        return response.data;
-    },
-
-    // 🔥 CÁC HÀM COMBO 3: AI & ĐĂNG KÝ HỌC PHẦN
-    getAvailableClasses: async () => {
-        const response = await axiosClient.get(`/students/registration/available-classes`);
-        return response.data;
-    },
-    getAiRecommendations: async () => {
-        const response = await axiosClient.get(`/students/registration/ai-recommendations`);
-        return response.data;
-    },
-    enrollNewClass: async (classId) => {
-        const response = await axiosClient.post(`/students/registration/enroll/${classId}`);
-        return response.data;
-    },
-    // 🔥 CÁC HÀM COMBO 4: INFO, TIMETABLE, CURRICULUM
-    getTimetable: async () => {
-        const response = await axiosClient.get(`/students/info/timetable`);
-        return response.data;
-    },
-    getCurriculum: async () => {
-        const response = await axiosClient.get(`/students/info/curriculum`);
-        return response.data;
-    },
-    getProfile: async () => {
-        const response = await axiosClient.get(`/students/info/profile`);
-        return response.data;
-    }
+    getMyTranscript: async () => (await axiosClient.get('/grades/transcript/me')).data,
+    registerFace: async (vectorArray) => (await axiosClient.post('/attendance/register-face', vectorArray)).data,
+    checkInFace: async (sessionId, liveFaceVector) => (await axiosClient.post('/attendance/check-in', { sessionId, liveFaceVector })).data,
 };
 
 export default studentService;

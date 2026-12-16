@@ -1,26 +1,11 @@
 import axiosClient from '../api/axiosClient';
 
 const userService = {
-    getAllUsers: async () => {
-        const response = await axiosClient.get('/users');
-        return response.data;
-    },
-    
-    // 🔥 Sửa lại đường dẫn gọi API ở đây
-    createUser: async (userData) => {
-        const response = await axiosClient.post('/users/create-by-admin', userData);
-        return response.data;
-    },
-    updateUser: async (id, userData) => {
-        const response = await axiosClient.put(`/users/${id}`, userData);
-        return response.data;
-    },
-
-    deleteUser: async (id) => {
-        const response = await axiosClient.delete(`/users/${id}`);
-        return response.data;
-    },
-
+    getAllUsers: async () => (await axiosClient.get('/users')).data,
+    createUser: async (userData) => (await axiosClient.post('/users/create-by-admin', userData)).data,
+    updateUser: async (id, userData) => (await axiosClient.put(`/users/${id}`, userData)).data,
+    resetPassword: async (id, newPassword) => (await axiosClient.put(`/users/${id}/reset-password`, { newPassword })).data,
+    deleteUser: async (id) => (await axiosClient.delete(`/users/${id}`)).data,
     importUsersFromExcel: async (file) => {
         const formData = new FormData();
         formData.append('file', file);
@@ -28,7 +13,7 @@ const userService = {
             headers: { 'Content-Type': 'multipart/form-data' }
         });
         return response.data;
-    },    
+    },
 };
 
 export default userService;

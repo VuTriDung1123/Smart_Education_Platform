@@ -1,19 +1,14 @@
 import axiosClient from '../api/axiosClient';
 
 const classroomService = {
-    getAllClassrooms: async () => {
-        const response = await axiosClient.get('/classrooms');
-        return response.data;
-    },
-    createClassroom: async (data) => {
-        // data gồm: classCode, subjectId, lecturerId
-        const response = await axiosClient.post('/classrooms', data);
-        return response.data;
-    },
-    deleteClassroom: async (id) => {
-        const response = await axiosClient.delete(`/classrooms/${id}`);
-        return response.data;
-    }
+    getAllClassrooms: async () => (await axiosClient.get('/classrooms')).data,
+    createClassroom: async (data) => (await axiosClient.post('/classrooms', data)).data,
+    updateClassroom: async (id, data) => (await axiosClient.put(`/classrooms/${id}`, data)).data,
+    unlockGrades: async (id) => (await axiosClient.put(`/classrooms/${id}/unlock`)).data,
+    deleteClassroom: async (id) => (await axiosClient.delete(`/classrooms/${id}`)).data,
+    getEnrolledStudents: async (classId) => (await axiosClient.get(`/classrooms/${classId}/students`)).data,
+    addStudentToClass: async (classId, studentId) => (await axiosClient.post(`/classrooms/${classId}/students/${studentId}`)).data,
+    removeStudentFromClass: async (classId, studentId) => (await axiosClient.delete(`/classrooms/${classId}/students/${studentId}`)).data,
 };
 
 export default classroomService;

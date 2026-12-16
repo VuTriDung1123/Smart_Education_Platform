@@ -1,133 +1,162 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import AdminLayout from '../components/AdminLayout';
-import userService from '../services/userService';
-import classroomService from '../services/classroomService';
-import subjectService from '../services/subjectService';
-import { FaUserGraduate, FaChalkboardTeacher, FaBook, FaCheckCircle } from 'react-icons/fa';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import adminService from '../services/adminService';
+import {
+    FaBook, FaCalendarAlt, FaChalkboardTeacher, FaCheckCircle,
+    FaExclamationTriangle, FaGraduationCap, FaUserGraduate
+} from 'react-icons/fa';
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 export default function AdminDashboard() {
-    const [stats, setStats] = useState({
-        totalStudents: 0,
-        totalLecturers: 0,
-        totalSubjects: 0,
-        totalClasses: 0,
-    });
-    const [roleData, setRoleData] = useState([]);
-    const [classStatusData, setClassStatusData] = useState([]);
+    const [analytics, setAnalytics] = useState(null);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        fetchDashboardData();
+        let active = true;
+        (async () => {
+            try {
+                const data = await adminService.getDashboardAnalytics();
+                if (active) setAnalytics(data);
+            } catch (err) {
+                console.error('Lỗi tải Dashboard:', err);
+            } finally {
+                if (active) setLoading(false);
+            }
+        })();
+        return () => { active = false; };
     }, []);
 
-    const fetchDashboardData = async () => {
-        try {
-            const [users, classes, subjects] = await Promise.all([
-                userService.getAllUsers(),
-                classroomService.getAllClassrooms(),
-                subjectService.getAllSubjects()
-            ]);
-
-            // 1. Tính toán thẻ thống kê nhanh
-            const students = users.filter(u => u.roles?.some(r => r.name === 'STUDENT')).length;
-            const lecturers = users.filter(u => u.roles?.some(r => r.name === 'LECTURER')).length;
-            const admins = users.filter(u => u.roles?.some(r => r.name === 'ADMIN')).length;
-
-            setStats({
-                totalStudents: students,
-                totalLecturers: lecturers,
-                totalSubjects: subjects.length,
-                totalClasses: classes.length
-            });
-
-            // 2. Data cho Biểu đồ cột (Phân bố người dùng)
-            setRoleData([
-                { name: 'Sinh viên', quantity: students, fill: '#28a745' },
-                { name: 'Giảng viên', quantity: lecturers, fill: '#fd7e14' },
-                { name: 'Quản trị viên', quantity: admins, fill: '#007bff' },
-            ]);
-
-            // 3. Data cho Biểu đồ tròn (Tình trạng sĩ số lớp học)
-            const fullClasses = classes.filter(c => c.studentCount >= 10).length;
-            const availableClasses = classes.length - fullClasses;
-            setClassStatusData([
-                { name: 'Lớp đã đầy (>= 10)', value: fullClasses, color: '#dc3545' },
-                { name: 'Lớp còn chỗ', value: availableClasses, color: '#17a2b8' }
-            ]);
-
-        } catch (error) {
-            console.error("Lỗi tải Dashboard:", error);
-        }
-    };
+    const classStatusData = analytics ? [
+        { name: 'Lớp đã đầy', value: analytics.fullClasses, color: '#dc3545' },
+        { name: 'Lớp còn chỗ', value: analytics.availableClasses, color: '#17a2b8' }
+    ] : [];
 
     return (
-        <AdminLayout activeTab="DASHBOARD">
-            <div style={{ animation: 'fadeIn 0.5s' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
+        <AdminLayout>
+            <div className="fade-in">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '24px' }}>
                     <h2 style={{ color: '#1a1d21', margin: 0 }}>Phân Tích Dữ Liệu Hệ Thống (Analytics)</h2>
-                </div>
-
-                {/* 4 THẺ THỐNG KÊ */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '30px' }}>
-                    <StatCard title="Sinh Viên" value={stats.totalStudents} icon={<FaUserGraduate size={40} />} color="#28a745" />
-                    <StatCard title="Giảng Viên" value={stats.totalLecturers} icon={<FaChalkboardTeacher size={40} />} color="#fd7e14" />
-                    <StatCard title="Môn Học" value={stats.totalSubjects} icon={<FaBook size={40} />} color="#6f42c1" />
-                    <StatCard title="Lớp Học Phần" value={stats.totalClasses} icon={<FaCheckCircle size={40} />} color="#17a2b8" />
-                </div>
-
-                {/* KHU VỰC BIỂU ĐỒ */}
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px' }}>
-                    {/* Biểu đồ Cột */}
-                    <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '12px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
-                        <h4 style={{ color: '#333', marginTop: 0, marginBottom: '20px' }}>Phân bố tài khoản người dùng</h4>
-                        <div style={{ width: '100%', height: '300px' }}>
-                            <ResponsiveContainer>
-                                <BarChart data={roleData} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
-                                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                    <XAxis dataKey="name" />
-                                    <YAxis allowDecimals={false} />
-                                    <Tooltip cursor={{fill: '#f4f6f9'}} />
-                                    <Bar dataKey="quantity" name="Số lượng" radius={[4, 4, 0, 0]}>
-                                        {roleData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                                        ))}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
+                    {analytics && (
+                        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                            <span style={{ backgroundColor: '#1a1d21', color: '#e5a823', padding: '6px 14px', borderRadius: '20px', fontSize: '13px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <FaCalendarAlt /> {analytics.activeSemester}
+                            </span>
+                            <span style={{
+                                backgroundColor: analytics.isRegistrationOpen ? '#dcfce7' : '#fee2e2',
+                                color: analytics.isRegistrationOpen ? '#166534' : '#991b1b',
+                                padding: '6px 14px', borderRadius: '20px', fontSize: '13px', fontWeight: 600
+                            }}>
+                                Cổng ĐKHP: {analytics.isRegistrationOpen ? 'Đang mở' : 'Đã đóng'}
+                            </span>
                         </div>
-                    </div>
-
-                    {/* Biểu đồ Tròn */}
-                    <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '12px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
-                        <h4 style={{ color: '#333', marginTop: 0, marginBottom: '20px', textAlign: 'center' }}>Tỉ lệ lấp đầy Lớp học</h4>
-                        <div style={{ width: '100%', height: '250px' }}>
-                            <ResponsiveContainer>
-                                <PieChart>
-                                    <Pie data={classStatusData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
-                                        {classStatusData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.color} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip />
-                                    <Legend verticalAlign="bottom" height={36}/>
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </div>
+                    )}
                 </div>
+
+                {loading || !analytics ? (
+                    <div className="sep-card" style={{ textAlign: 'center', color: '#64748b' }}>Đang tải dữ liệu thống kê...</div>
+                ) : (
+                    <>
+                        <div className="sep-grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '18px', marginBottom: '20px' }}>
+                            <StatCard title="Sinh Viên" value={analytics.totalStudents} icon={<FaUserGraduate size={34} />} color="#16a34a" />
+                            <StatCard title="Giảng Viên" value={analytics.totalLecturers} icon={<FaChalkboardTeacher size={34} />} color="#ea580c" />
+                            <StatCard title="Học Phần" value={analytics.totalSubjects} icon={<FaBook size={34} />} color="#7c3aed" />
+                            <StatCard title="Lớp Học Phần" value={analytics.totalClasses} subtitle={`${analytics.totalEnrolledSeats}/${analytics.totalCapacity} chỗ`} icon={<FaCheckCircle size={34} />} color="#0284c7" />
+                        </div>
+
+                        <div className="sep-grid-2" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '18px', marginBottom: '24px' }}>
+                            <StatCard title="GPA Trung Bình Toàn Trường (Hệ 4)" value={analytics.averageGpa4.toFixed(2)} icon={<FaGraduationCap size={34} />} color="#0d9488" />
+                            <StatCard title="Tỷ Lệ Rớt Môn Toàn Trường" value={`${analytics.failRate}%`} icon={<FaExclamationTriangle size={34} />} color="#dc2626" />
+                        </div>
+
+                        <div className="sep-grid-2" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px', marginBottom: '24px' }}>
+                            <div className="sep-card">
+                                <h4 style={{ color: '#1e293b', marginTop: 0, marginBottom: '18px' }}>Phân bố tài khoản người dùng</h4>
+                                <div style={{ width: '100%', height: '290px' }}>
+                                    <ResponsiveContainer>
+                                        <BarChart data={analytics.roleDistribution} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                            <XAxis dataKey="name" />
+                                            <YAxis allowDecimals={false} />
+                                            <Tooltip cursor={{ fill: '#f4f6f9' }} />
+                                            <Bar dataKey="quantity" name="Số lượng" radius={[6, 6, 0, 0]}>
+                                                {analytics.roleDistribution.map((entry, idx) => (
+                                                    <Cell key={idx} fill={entry.fill} />
+                                                ))}
+                                            </Bar>
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+
+                            <div className="sep-card">
+                                <h4 style={{ color: '#1e293b', marginTop: 0, marginBottom: '18px', textAlign: 'center' }}>Tình trạng sĩ số Lớp học</h4>
+                                <div style={{ width: '100%', height: '260px' }}>
+                                    <ResponsiveContainer>
+                                        <PieChart>
+                                            <Pie data={classStatusData} cx="50%" cy="50%" innerRadius={55} outerRadius={80} paddingAngle={5} dataKey="value">
+                                                {classStatusData.map((entry, idx) => (
+                                                    <Cell key={idx} fill={entry.color} />
+                                                ))}
+                                            </Pie>
+                                            <Tooltip />
+                                            <Legend verticalAlign="bottom" height={36} />
+                                        </PieChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="sep-card">
+                            <h4 style={{ marginTop: 0, marginBottom: '14px', color: '#1e293b' }}>Top 5 Học phần có tỷ lệ chưa đạt cao nhất</h4>
+                            {analytics.hardestSubjects.length === 0 ? (
+                                <p style={{ color: '#64748b', margin: 0 }}>Chưa có dữ liệu điểm tổng kết để thống kê.</p>
+                            ) : (
+                                <div className="sep-table-wrap">
+                                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                                        <thead>
+                                            <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
+                                                <th style={{ padding: '12px' }}>Học phần</th>
+                                                <th style={{ padding: '12px', textAlign: 'center' }}>Tổng SV có điểm</th>
+                                                <th style={{ padding: '12px', textAlign: 'center' }}>SV chưa đạt</th>
+                                                <th style={{ padding: '12px', textAlign: 'center' }}>Tỷ lệ rớt</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {analytics.hardestSubjects.map((item, idx) => (
+                                                <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                                    <td style={{ padding: '12px', fontWeight: 600 }}>{item.subject}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'center' }}>{item.totalStudents}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'center', color: '#dc2626', fontWeight: 600 }}>{item.failedStudents}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'center' }}>
+                                                        <span style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '4px 10px', borderRadius: '14px', fontSize: '12px', fontWeight: 700 }}>
+                                                            {item.failRate}%
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+                    </>
+                )}
             </div>
         </AdminLayout>
     );
 }
 
-// Component phụ cho Thẻ thống kê
-const StatCard = ({ title, value, icon, color }) => (
-    <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderLeft: `5px solid ${color}`, boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+const StatCard = ({ title, value, subtitle, icon, color }) => (
+    <div style={{
+        backgroundColor: 'white', padding: '20px', borderRadius: '12px', display: 'flex',
+        justifyContent: 'space-between', alignItems: 'center', borderLeft: `5px solid ${color}`,
+        boxShadow: '0 2px 10px rgba(0,0,0,0.05)'
+    }}>
         <div>
-            <p style={{ margin: 0, color: '#666', fontSize: '14px', fontWeight: 'bold' }}>{title}</p>
-            <h2 style={{ margin: '5px 0 0 0', fontSize: '28px', color: '#1a1d21' }}>{value}</h2>
+            <p style={{ margin: 0, color: '#64748b', fontSize: '13px', fontWeight: 600 }}>{title}</p>
+            <h2 style={{ margin: '6px 0 0 0', fontSize: '28px', color: '#0f172a' }}>{value}</h2>
+            {subtitle && <span style={{ fontSize: '12px', color: '#64748b' }}>{subtitle}</span>}
         </div>
-        <div style={{ color: color, opacity: 0.8 }}>{icon}</div>
+        <div style={{ color, opacity: 0.85 }}>{icon}</div>
     </div>
 );
