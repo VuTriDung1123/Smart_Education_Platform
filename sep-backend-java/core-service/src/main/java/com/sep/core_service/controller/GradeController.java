@@ -1,10 +1,16 @@
 package com.sep.core_service.controller;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,135 +21,152 @@ import org.springframework.web.bind.annotation.RestController;
 import com.sep.core_service.entity.Student;
 import com.sep.core_service.entity.StudentSubjectGrade;
 import com.sep.core_service.entity.Subject;
-import com.sep.core_service.repository.StudentRepository;
+import com.sep.core_service.exception.BadRequestException;
+import com.sep.core_service.exception.ForbiddenException;
+import com.sep.core_service.exception.ResourceNotFoundException;
 import com.sep.core_service.repository.StudentSubjectGradeRepository;
 import com.sep.core_service.repository.SubjectRepository;
+import com.sep.core_service.security.SecurityUtils;
 import com.sep.core_service.service.GradeService;
+import com.sep.core_service.service.IdentityProfileService;
 
 @RestController
 @RequestMapping("/api/grades")
 public class GradeController {
 
-    @Autowired
-    private GradeService gradeService;
+    @Autowired private GradeService gradeService;
+    @Autowired private SubjectRepository subjectRepository;
+    @Autowired private StudentSubjectGradeRepository gradeRepository;
+    @Autowired private IdentityProfileService identityProfileService;
 
-    @Autowired
-    private StudentRepository studentRepository;
-
-    @Autowired
-    private SubjectRepository subjectRepository;
-
-    @Autowired
-    private StudentSubjectGradeRepository gradeRepository;
-
-    // API cũ: Test nháp trên trình duyệt (giữ lại để dùng nếu cần)
     @GetMapping("/quick-test")
-    public Map<String, Object> testGrade(
-            @RequestParam double cc, @RequestParam double hk, @RequestParam double wcc
-    ) {
+    public ResponseEntity<Map<String, Object>> testGrade(
+            @RequestParam double cc,
+            @RequestParam double hk,
+            @RequestParam double wcc) {
+        if (cc < 0 || cc > 10 || hk < 0 || hk > 10) {
+            throw new BadRequestException("Điểm phải nằm trong khoảng 0 - 10!");
+        }
+        if (wcc < 0 || wcc > 1) {
+            throw new BadRequestException("Trọng số phải nằm trong khoảng 0 - 1!");
+        }
         double whk = 1.0 - wcc;
-        double finalScore10 = (cc * wcc) + (hk * whk);
+        double finalScore10 = gradeService.round1((cc * wcc) + (hk * whk));
         double score4 = gradeService.convertToGrade4(finalScore10);
-        
-        Map<String, Object> result = new HashMap<>();
+
+        Map<String, Object> result = new LinkedHashMap<>();
         result.put("tong_ket_he_10", finalScore10);
         result.put("quy_doi_he_4", score4);
         result.put("diem_chu", gradeService.convertToGradeLetter(finalScore10));
-        return result;
+        result.put("dat", gradeService.isPassing(finalScore10));
+        return ResponseEntity.ok(result);
     }
 
-    // 🔥 API MỚI: LƯU ĐIỂM THẬT VÀO DATABASE 🔥
     @PostMapping("/save-final")
-    public StudentSubjectGrade saveFinalGrade(
+    @PreAuthorize("hasAnyRole('LECTURER', 'ADMIN')")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> saveFinalGrade(
             @RequestParam UUID studentId,
             @RequestParam UUID subjectId,
             @RequestParam double score10,
-            @RequestParam String semester
-    ) {
-        // 1. Tìm Sinh viên và Môn học xem có tồn tại không
-        Student student = studentRepository.findById(studentId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Sinh viên!"));
-        
+            @RequestParam String semester) {
+        if (score10 < 0.0 || score10 > 10.0) {
+            throw new BadRequestException("Điểm tổng kết hệ 10 phải nằm trong khoảng 0.0 - 10.0!");
+        }
+        if (semester == null || semester.isBlank()) {
+            throw new BadRequestException("Học kỳ không được để trống!");
+        }
+
+        Student student = identityProfileService.getOrCreateStudentByUserId(studentId);
         Subject subject = subjectRepository.findById(subjectId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Môn học!"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy Môn học!"));
 
-        // 2. Tạo Bảng điểm mới
-        StudentSubjectGrade grade = new StudentSubjectGrade();
-        grade.setStudent(student);
-        grade.setSubject(subject);
-        grade.setSemester(semester);
-        grade.setCreditsAtTime(subject.getCredits()); // Lưu lại số tín chỉ
-        grade.setScore10(score10);
-        
-        // 3. Gọi "Bếp trưởng" GradeService ra quy đổi điểm tự động
-        grade.setScore4(gradeService.convertToGrade4(score10));
-        grade.setGradeLetter(gradeService.convertToGradeLetter(score10));
+        String cleanSemester = semester.trim();
+        double rounded10 = gradeService.round1(score10);
 
-        // 4. Lưu vào Database
-        return gradeRepository.save(grade);
+        StudentSubjectGrade grade = gradeRepository
+                .findByStudentIdAndSubjectIdAndSemester(student.getId(), subject.getId(), cleanSemester)
+                .orElseGet(() -> {
+                    StudentSubjectGrade g = new StudentSubjectGrade();
+                    g.setStudent(student);
+                    g.setSubject(subject);
+                    g.setSemester(cleanSemester);
+                    return g;
+                });
+
+        grade.setCreditsAtTime(subject.getCredits());
+        grade.setScore10(rounded10);
+        grade.setScore4(gradeService.convertToGrade4(rounded10));
+        grade.setGradeLetter(gradeService.convertToGradeLetter(rounded10));
+        grade = gradeRepository.save(grade);
+
+        gradeService.recalculateAndPersistSummary(student.getId());
+
+        return ResponseEntity.ok(Map.of(
+                "id", grade.getId(),
+                "score10", grade.getScore10(),
+                "score4", grade.getScore4(),
+                "gradeLetter", grade.getGradeLetter(),
+                "message", "Đã lưu điểm tổng kết và cập nhật bảng điểm tích lũy!"
+        ));
     }
 
-    // 🔥 API LẤY BẢNG ĐIỂM CỰC ĐẸP 🔥
+    @GetMapping("/transcript/me")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<Map<String, Object>> getMyTranscript() {
+        return ResponseEntity.ok(buildTranscript(SecurityUtils.currentUserId()));
+    }
+
     @GetMapping("/transcript/{studentId}")
-    public Map<String, Object> getStudentTranscript(@PathVariable UUID studentId) {
-        // 1. Tìm sinh viên
-        Student student = studentRepository.findById(studentId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Sinh viên!"));
+    public ResponseEntity<Map<String, Object>> getStudentTranscript(@PathVariable UUID studentId) {
+        boolean isOwner = SecurityUtils.currentUserId().equals(studentId);
+        boolean isStaff = SecurityUtils.hasRole("ADMIN") || SecurityUtils.hasRole("LECTURER");
+        if (!isOwner && !isStaff) {
+            throw new ForbiddenException("Bạn không có quyền xem bảng điểm của sinh viên khác!");
+        }
+        return ResponseEntity.ok(buildTranscript(studentId));
+    }
 
-        // 2. Lấy toàn bộ điểm của sinh viên này
-        java.util.List<StudentSubjectGrade> grades = gradeRepository.findByStudentId(studentId);
+    private Map<String, Object> buildTranscript(UUID studentUserId) {
+        Student student = identityProfileService.getOrCreateStudentByUserId(studentUserId);
+        List<StudentSubjectGrade> grades = gradeRepository.findByStudentId(student.getId());
+        grades.sort(Comparator.comparing(StudentSubjectGrade::getSemester, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(g -> g.getSubject().getSubjectCode()));
 
-        // 3. Chuẩn bị các biến để tính Tổng kết
-        int totalCredits = 0;
-        double totalScore4 = 0;
-        double totalScore10 = 0;
+        GradeService.AcademicMetrics metrics = gradeService.computeMetrics(grades);
 
-        // 4. Định dạng lại danh sách điểm cho đẹp (Không bị đệ quy vòng lặp JSON)
-        java.util.List<Map<String, Object>> chiTietDiem = new java.util.ArrayList<>();
-
+        List<Map<String, Object>> chiTietDiem = new ArrayList<>();
         for (StudentSubjectGrade g : grades) {
-            Map<String, Object> monHoc = new HashMap<>();
+            Map<String, Object> monHoc = new LinkedHashMap<>();
             monHoc.put("hoc_ky", g.getSemester());
             monHoc.put("ma_mon", g.getSubject().getSubjectCode());
             monHoc.put("ten_mon", g.getSubject().getName());
-            monHoc.put("tin_chi", g.getCreditsAtTime());
+            monHoc.put("tin_chi", g.getCreditsAtTime() != null ? g.getCreditsAtTime() : g.getSubject().getCredits());
             monHoc.put("diem_he_10", g.getScore10());
             monHoc.put("diem_he_4", g.getScore4());
             monHoc.put("diem_chu", g.getGradeLetter());
+            monHoc.put("tinh_gpa", !Boolean.FALSE.equals(g.getSubject().getIsCalculatedInGpa()));
+            monHoc.put("dat", gradeService.isPassing(g.getScore10()));
             chiTietDiem.add(monHoc);
-
-            // Cộng dồn để tính GPA
-            int tc = g.getCreditsAtTime();
-            totalCredits += tc;
-            totalScore4 += (g.getScore4() * tc);
-            totalScore10 += (g.getScore10() * tc);
         }
 
-        // Tính GPA trung bình (Nếu chưa học môn nào thì cho bằng 0)
-        double gpa4 = totalCredits > 0 ? (totalScore4 / totalCredits) : 0.0;
-        double gpa10 = totalCredits > 0 ? (totalScore10 / totalCredits) : 0.0;
-
-        // 5. Đóng gói thành phẩm JSON chuẩn "Cổng thông tin Đào tạo"
-        Map<String, Object> transcript = new HashMap<>();
-        
-        // Thông tin sinh viên
-        Map<String, String> thongTinSv = new HashMap<>();
+        Map<String, Object> thongTinSv = new LinkedHashMap<>();
         thongTinSv.put("ma_sinh_vien", student.getStudentCode());
         thongTinSv.put("ho_ten", student.getUser().getFullName());
+        thongTinSv.put("chuyen_nganh", student.getUser().getMajor());
         thongTinSv.put("trang_thai", student.getAcademicStatus());
+
+        Map<String, Object> tongKet = new LinkedHashMap<>();
+        tongKet.put("tong_tin_chi_tich_luy", metrics.getPassedCredits());
+        tongKet.put("tin_chi_tinh_gpa", metrics.getGpaCredits());
+        tongKet.put("gpa_he_10", metrics.getGpa10());
+        tongKet.put("gpa_he_4", metrics.getGpa4());
+        tongKet.put("xep_loai", metrics.getClassification());
+
+        Map<String, Object> transcript = new LinkedHashMap<>();
         transcript.put("thong_tin_sinh_vien", thongTinSv);
-
-        // Danh sách môn
         transcript.put("bang_diem_chi_tiet", chiTietDiem);
-
-        // Tổng kết GPA
-        Map<String, Object> tongKet = new HashMap<>();
-        tongKet.put("tong_tin_chi_tich_luy", totalCredits);
-        // Làm tròn 2 chữ số thập phân cho GPA
-        tongKet.put("gpa_he_10", Math.round(gpa10 * 100.0) / 100.0);
-        tongKet.put("gpa_he_4", Math.round(gpa4 * 100.0) / 100.0);
         transcript.put("tong_ket", tongKet);
-
         return transcript;
     }
 }
