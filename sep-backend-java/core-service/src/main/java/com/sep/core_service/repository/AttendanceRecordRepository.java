@@ -1,5 +1,8 @@
 package com.sep.core_service.repository;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,4 +12,10 @@ import com.sep.core_service.entity.AttendanceRecord;
 
 @Repository
 public interface AttendanceRecordRepository extends JpaRepository<AttendanceRecord, UUID> {
+    List<AttendanceRecord> findBySessionId(UUID sessionId);
+    List<AttendanceRecord> findBySessionIdIn(Collection<UUID> sessionIds);
+    Optional<AttendanceRecord> findBySessionIdAndStudentId(UUID sessionId, UUID studentId);
+    boolean existsBySessionIdAndStudentId(UUID sessionId, UUID studentId);
+    List<AttendanceRecord> findByStudentIdAndSession_CourseClass_Id(UUID studentId, UUID courseClassId);
+    List<AttendanceRecord> findByStudentId(UUID studentId);
 }

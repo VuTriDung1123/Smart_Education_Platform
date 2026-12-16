@@ -4,11 +4,11 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.GenericGenerator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -21,8 +21,7 @@ import lombok.Setter;
 @Getter @Setter
 public class AiRecommendationLog {
     @Id
-    @GeneratedValue(generator = "UUID")
-    @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne
@@ -30,12 +29,12 @@ public class AiRecommendationLog {
     private Student student;
 
     @Column(nullable = false)
-    private String recommendationType; // "SUBJECT_SUGGESTION", "RISK_WARNING", "MATERIAL_SUGGEST"
+    private String recommendationType;
 
     @Column(columnDefinition = "TEXT")
-    private String suggestedContent; // Nội dung AI nhả ra (JSON array môn học)
+    private String suggestedContent;
 
-    private Boolean isAcceptedByStudent; // Sinh viên có click Đăng ký theo AI không?
+    private Boolean isAcceptedByStudent = false;
 
     @CreationTimestamp
     private LocalDateTime generatedAt;

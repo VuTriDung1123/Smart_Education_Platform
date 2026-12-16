@@ -2,11 +2,10 @@ package com.sep.core_service.entity;
 
 import java.util.UUID;
 
-import org.hibernate.annotations.GenericGenerator;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -19,8 +18,7 @@ import lombok.Setter;
 @Getter @Setter
 public class SurveyQuestion {
     @Id
-    @GeneratedValue(generator = "UUID")
-    @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne
@@ -31,5 +29,8 @@ public class SurveyQuestion {
     private String questionText;
 
     @Column(nullable = false, length = 20)
-    private String questionType; // TEXT, MULTIPLE_CHOICE, RATING
+    private String questionType;
+
+    @Column(name = "options_json", columnDefinition = "TEXT")
+    private String optionsJson;
 }

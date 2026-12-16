@@ -1,13 +1,18 @@
 package com.sep.core_service.repository;
 
-import com.sep.core_service.entity.GradeScore;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
-import java.util.UUID;
-import java.util.List;
+
+import com.sep.core_service.entity.GradeScore;
 
 @Repository
 public interface GradeScoreRepository extends JpaRepository<GradeScore, UUID> {
-    // Tìm tất cả điểm số của một sinh viên trong một lớp thông qua enrollmentId
     List<GradeScore> findByEnrollmentId(UUID enrollmentId);
+    List<GradeScore> findByEnrollmentIdIn(Collection<UUID> enrollmentIds);
+    Optional<GradeScore> findByEnrollmentIdAndComponentId(UUID enrollmentId, UUID componentId);
 }

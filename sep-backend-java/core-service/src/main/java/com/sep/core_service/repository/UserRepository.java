@@ -1,7 +1,8 @@
 package com.sep.core_service.repository;
 
+import java.util.List;
 import java.util.Optional;
-import java.util.UUID; // Bắt buộc phải có dòng này
+import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -11,4 +12,8 @@ import com.sep.core_service.entity.User;
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByUsername(String username);
+    Optional<User> findByEmail(String email);
+    boolean existsByUsername(String username);
+    boolean existsByEmail(String email);
+    List<User> findByRoles_Name(String roleName);
 }

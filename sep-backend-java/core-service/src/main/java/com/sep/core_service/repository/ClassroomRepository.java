@@ -12,4 +12,8 @@ import com.sep.core_service.entity.Classroom;
 public interface ClassroomRepository extends JpaRepository<Classroom, UUID> {
     boolean existsByClassCode(String classCode);
     List<Classroom> findByLecturerId(UUID lecturerId);
+    List<Classroom> findByStatus(String status);
+    long countBySubjectId(UUID subjectId);
+    boolean existsByLecturerId(UUID lecturerId);
+    boolean existsBySemesterEntityId(UUID semesterId);
 }

@@ -1,12 +1,14 @@
 package com.sep.core_service.entity;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
-import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.CreationTimestamp;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -19,8 +21,7 @@ import lombok.Setter;
 @Getter @Setter
 public class ThesisSubmission {
     @Id
-    @GeneratedValue(generator = "UUID")
-    @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne
@@ -32,7 +33,17 @@ public class ThesisSubmission {
     private Student student;
 
     @Column(columnDefinition = "TEXT")
-    private String fileUrl; // Link lưu file trên Cloudinary (như bạn đã làm ở project trước)
+    private String fileUrl;
 
     private Double score;
+
+    @Column(columnDefinition = "TEXT")
+    private String feedback;
+
+    @CreationTimestamp
+    @Column(name = "submitted_at")
+    private LocalDateTime submittedAt;
+
+    @Column(name = "graded_at")
+    private LocalDateTime gradedAt;
 }

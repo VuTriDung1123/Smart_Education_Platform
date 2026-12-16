@@ -5,15 +5,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import org.hibernate.annotations.GenericGenerator;
-
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
@@ -27,10 +25,9 @@ import lombok.Setter;
 @Table(name = "subjects")
 @Getter @Setter
 public class Subject {
-    
+
     @Id
-    @GeneratedValue(generator = "UUID")
-    @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(unique = true, nullable = false)
@@ -48,21 +45,16 @@ public class Subject {
     @Column(nullable = false)
     private String category = "Chuyên ngành";
 
-    // 🔥 QUẢN LÝ NHÓM TỰ CHỌN TÍN CHỈ
-    // Tên nhóm (VD: "Tự chọn Thể chất", "Tự chọn Chuyên ngành 1"). Null nếu là môn bắt buộc.
-    private String electiveGroupName; 
-    // Số tín chỉ yêu cầu phải hoàn thành trong nhóm này (VD: Cần 4 tín, 12 tín...)
+    private String electiveGroupName;
     private Integer requiredElectiveCredits;
 
+    @Column(columnDefinition = "TEXT")
     private String description;
 
     @JsonIgnore
-    @OneToMany(mappedBy = "subject", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "subject")
     private List<Classroom> classrooms;
 
-    // 🔥 QUẢN LÝ ĐIỀU KIỆN RÀNG BUỘC (Self-referencing)
-
-    // 1. Môn học trước (Ký hiệu 'a')
     @JsonIgnoreProperties({"previousSubjects", "prerequisiteSubjects", "corequisiteSubjects", "classrooms"})
     @ManyToMany
     @JoinTable(
@@ -72,7 +64,6 @@ public class Subject {
     )
     private Set<Subject> previousSubjects = new HashSet<>();
 
-    // 2. Môn tiên quyết (Ký hiệu 'b')
     @JsonIgnoreProperties({"previousSubjects", "prerequisiteSubjects", "corequisiteSubjects", "classrooms"})
     @ManyToMany
     @JoinTable(
@@ -82,7 +73,6 @@ public class Subject {
     )
     private Set<Subject> prerequisiteSubjects = new HashSet<>();
 
-    // 3. Môn song hành (Ký hiệu 'c')
     @JsonIgnoreProperties({"previousSubjects", "prerequisiteSubjects", "corequisiteSubjects", "classrooms"})
     @ManyToMany
     @JoinTable(
