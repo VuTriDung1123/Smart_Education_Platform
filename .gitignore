@@ -1,1 +1,5 @@
 docker-compose.yml
+.env
+**/.env
+**/cloudinary.properties
+*.local
